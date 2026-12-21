@@ -1,5 +1,5 @@
 # Build the manager binary
-FROM --platform=$BUILDPLATFORM golang:1.26.6 AS builder
+FROM --platform=$BUILDPLATFORM golang:1.27.5 AS builder
 
 WORKDIR /workspace
 # Copy the Go Modules manifests
@@ -22,11 +22,13 @@ ARG TARGETOS
 ARG TARGETARCH
 RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} GOFIPS140=v1.0.0 go build -a -o manager main.go
 
-FROM --platform=$BUILDPLATFORM docker.io/tmdcio/ubi:ubi10-minimal-fips-curated.v1
+FROM alpine:3.24
 
-# Pull security-fixed RPMs; also moves glibc off the unpatched Fedora build.
-RUN microdnf update -y rf-expat rf-glibc rf-glibc-common rf-glibc-minimal-langpack \
-    && microdnf clean all
+# Apply security updates, install CA certificates for TLS, and add UID/GID 65532 user.
+RUN apk update && apk upgrade --no-cache && apk add --no-cache ca-certificates \
+    && addgroup -g 65532 -S nonroot \
+    && adduser -u 65532 -S -G nonroot -H -D nonroot \
+    && mkdir -p /licenses
 
 LABEL name="opensearch-operator" \
       vendor="OpenSearch Project" \
